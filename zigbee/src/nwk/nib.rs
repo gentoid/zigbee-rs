@@ -161,7 +161,7 @@ impl_byte! {
         // unused
         //timeout_counter: u32,
         //device_timeout: u32,
-        pub relationship: u8,
+        pub relationship: Relationship,
         pub transmit_failure: u8,
         pub lqi: u8,
         pub outgoing_cost: u8,
@@ -176,6 +176,27 @@ impl_byte! {
         // optional
         //mac_unicast_bytes_transmitted: u32,
         //mac_unicast_bytes_received: u32,
+    }
+}
+
+impl_byte! {
+    #[tag(u8)]
+    /// The relationship between the neighbor and the current device
+    /// R23: Table 3-71. Neighbor Table Entry Format (nwkNeighborTable)
+    #[derive(Debug)]
+    pub enum Relationship {
+        Parent = 0x00,
+        Child = 0x01,
+        Sibling = 0x02,
+        NoneOfAbove = 0x03,
+        PreviousChild = 0x04,
+        UnauthenticatedChild = 0x05,
+        UnauthorizedChildWithRelayAllowed = 0x06,
+        LostChild = 0x07,
+        ChildWithAddressConflict = 0x08,
+        BackboneMeshSibling = 0x09,
+        #[fallback = true]
+        Invalid(u8),
     }
 }
 

@@ -100,7 +100,9 @@ impl Apsme {
         let _request = NlmeJoinRequest {
             extended_pan_id: 0x0015_8D00_01AB_CD12,
             rejoin_network: 0u8,
+            scan_channels: 0x00000000, // Scan all channels
             scan_duration: 10u8,
+            capability_information: 0x80, // Typical end device capabilities
             security_enabled: false,
         };
         //let confirm = self.nwk.join(request);
