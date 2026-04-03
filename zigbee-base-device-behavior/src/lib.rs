@@ -20,6 +20,7 @@ use byte::BytesExt;
 use embedded_storage::Storage;
 use spin::Mutex;
 use thiserror::Error;
+use zigbee_mac::mlme::Mlme;
 
 pub mod types;
 
@@ -44,9 +45,9 @@ use zigbee::nwk::nlme::management::NlmeNetworkFormationRequest;
 use zigbee::nwk::nlme::management::NlmePermitJoiningRequest;
 use zigbee::zdo::ZigbeeDevice;
 
-pub struct BaseDeviceBehavior<'a, C, T: NlmeSap> {
+pub struct BaseDeviceBehavior<'a, C, T, S, M> {
     storage: Mutex<C>,
-    device: ZigbeeDevice,
+    device: ZigbeeDevice<S, M>,
     nlme: &'a T,
     bdb_node_is_on_a_network: bool,
     bdb_commissioning_mode: CommissioningMode,
@@ -54,13 +55,22 @@ pub struct BaseDeviceBehavior<'a, C, T: NlmeSap> {
     bdb_commissioning_status: BdbCommissioningStatus,
 }
 
-impl<'a, C, T> BaseDeviceBehavior<'a, C, T>
+impl<'a, C, T, S, M> BaseDeviceBehavior<'a, C, T, S, M>
 where
     C: Storage,
     T: NlmeSap,
+    S: embedded_storage::Storage,
+    M: zigbee_mac::mlme::Mlme,
 {
-    pub fn new(storage: C, nlme: &'a T, config: Config, bdb_commisioning_capability: u8) -> Self {
-        let device = ZigbeeDevice::new(config);
+    pub fn new(
+        storage: C,
+        nlme: &'a T,
+        config: Config,
+        bdb_commisioning_capability: u8,
+        device_storage: S,
+        mac: M,
+    ) -> Self {
+        let device = ZigbeeDevice::new(config, device_storage, mac);
 
         Self {
             storage: Mutex::new(storage),

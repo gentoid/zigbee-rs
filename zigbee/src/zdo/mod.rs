@@ -6,20 +6,24 @@ use crate::aps::apsme::Apsme;
 
 /// provides an interface between the appication object, the device profile and
 /// the APS
-pub struct ZigbeeDevice {
+pub struct ZigbeeDevice<S, M> {
     config: Config,
-    apsme: Apsme,
+    apsme: Apsme<S, M>,
 }
 
 /// zigbee network
 pub struct ZigBeeNetwork {}
 
-impl ZigbeeDevice {
+impl<S, M> ZigbeeDevice<S, M>
+where
+    S: embedded_storage::Storage,
+    M: zigbee_mac::mlme::Mlme,
+{
     /// creates a new instance
-    pub fn new(config: Config) -> Self {
+    pub fn new(config: Config, storage: S, mac: M) -> Self {
         Self {
             config,
-            apsme: Apsme::new(),
+            apsme: Apsme::new(storage, mac),
         }
     }
 
@@ -36,8 +40,8 @@ impl ZigbeeDevice {
     }
 
     /// scans for nearby reachable networks by sending a beacon request
-    pub fn scan_for_available_networks(&mut self) {
-        self.apsme.start_network_discovery();
+    pub async fn scan_for_available_networks(&mut self) {
+        self.apsme.start_network_discovery().await;
         // TODO: send beacon requests to actively scan for networks
         // TODO: Beacon response (signal strenght - RSSI, network PAN ID, permit
         // to join)
@@ -45,11 +49,22 @@ impl ZigbeeDevice {
 
     /// tries to connect to the first reachable network by sending a join
     /// request
-    pub fn try_to_connect(&self) {
-        self.apsme.join_network();
-        // TODO: send Association request to choosen network coordinator or
-        // router TODO coordinator/router responds with an association
-        // confirmation
+    pub async fn try_to_connect(
+        &mut self,
+        extended_pan_id: u64,
+    ) -> Result<u16, crate::aps::apsme::basemgt::ApsmeBindRequestStatus> {
+        match self.apsme.join_network(extended_pan_id).await {
+            Ok(network_address) => {
+                // TODO: send Association request to chosen network coordinator or router
+                // TODO: coordinator/router responds with an association confirmation
+                Ok(network_address)
+            }
+            Err(_status) => {
+                // Convert NlmeJoinStatus to ApsmeBindRequestStatus
+                // TODO: Proper error conversion
+                Err(crate::aps::apsme::basemgt::ApsmeBindRequestStatus::IllegalRequest)
+            }
+        }
     }
 
     pub fn setup_security(&self) {
@@ -85,8 +100,13 @@ impl ZigbeeDevice {
     pub fn start_service_discovery(&self) {}
 }
 
-impl Default for ZigbeeDevice {
-    fn default() -> Self {
-        Self::new(Config::default())
-    }
-}
+// Note: Default cannot be implemented for generic structs without default type
+// parameters impl<S, M> Default for ZigbeeDevice<S, M>
+// where
+//     S: embedded_storage::Storage + Default,
+//     M: zigbee_mac::mlme::Mlme + Default,
+// {
+//     fn default() -> Self {
+//         Self::new(Config::default(), S::default(), M::default())
+//     }
+// }
