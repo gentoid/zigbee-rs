@@ -26,6 +26,7 @@ itertools.workspace = true
 embedded-storage.workspace = true
 spin.workspace = true
 heapless.workspace = true
+ieee802154.workspace = true
 thiserror = { workspace = true, default-features = false } 
 mockall = { workspace = true, optional = true }
 

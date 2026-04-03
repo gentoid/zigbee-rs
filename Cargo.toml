@@ -29,3 +29,4 @@ heapless = "0.9.1"
 mockall = "0.13"
 spin = { version = "0.10.0", default-features = false, features = ["spin_mutex", "mutex"] }
 thiserror = { version = "2.0.6", default-features = false }
+ieee802154 = "0.6.1"

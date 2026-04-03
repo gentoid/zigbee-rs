@@ -15,6 +15,8 @@
 #![allow(dead_code)]
 
 use embedded_storage::Storage;
+use ieee802154::mac::ExtendedAddress;
+use ieee802154::mac::PanId;
 use management::NlmeEdScanConfirm;
 use management::NlmeEdScanRequest;
 use management::NlmeJoinConfirm;
@@ -37,10 +39,14 @@ use thiserror::Error;
 use zigbee_mac::Address;
 use zigbee_mac::mlme::MacError;
 use zigbee_mac::mlme::Mlme;
+use zigbee_mac::mlme::MlmeAssociateConfirm;
+use zigbee_mac::mlme::MlmeAssociateRequest;
+use zigbee_mac::mlme::MlmeAssociateStatus;
 use zigbee_mac::mlme::ScanType;
 use zigbee_types::ShortAddress;
 use zigbee_types::StorageVec;
 
+use crate::nwk::frame::command::rejoin_request::CapabilityInformation;
 use crate::nwk::nib;
 use crate::nwk::nib::DeviceType;
 use crate::nwk::nib::NWK_COORDINATOR_ADDRESS;
@@ -85,9 +91,9 @@ pub trait NlmeSap {
     /// 3.2.2.11
     async fn ed_scan(&self, request: NlmeEdScanRequest) -> NlmeEdScanConfirm;
     // 3.2.2.13
-    async fn join(&self, request: NlmeJoinRequest) -> NlmeJoinConfirm;
+    async fn join(&mut self, request: NlmeJoinRequest) -> NlmeJoinConfirm;
 
-    async fn rejoin(&self) -> NlmeJoinConfirm;
+    async fn rejoin(&mut self) -> NlmeJoinConfirm;
 }
 
 pub struct Nlme<S, M> {
@@ -107,47 +113,85 @@ where
 
     /// Handle MAC association procedure (initial join)
     /// Reference: R23, section 3.2.2.13.2.1
-    async fn handle_mac_association(&self, request: NlmeJoinRequest) -> NlmeJoinConfirm {
-        // TODO: Implement actual MAC association process
-        // This should involve:
-        // 1. Sending MLME-ASSOCIATE.request to MAC layer
-        // 2. Waiting for MLME-ASSOCIATE.confirm
-        // 3. Processing association response
-        
-        // For now, simulate the process with proper logic
-        let association_successful = self.simulate_mac_association(&request).await;
-        
-        if association_successful {
-            // TODO: Get actual network address from MAC layer
-            let network_address = 0x1234; // Simulated address
-            
-            // TODO: Update NIB with network parameters
-            // - Network address
-            // - Extended PAN ID  
-            // - Parent information
-            // - Channel information
-            
-            // TODO: Update neighbor table with parent information
-            // Reference: R23, section 3.2.2.13.3
-            
-            // TODO: Start routing if this is a router (capability_information indicates device type)
-            // Reference: R23, section 3.6.4.1
-            
-            NlmeJoinConfirm {
-                status: NlmeJoinStatus::Success,
-                network_address,
-                extended_pan_id: request.extended_pan_id,
-                enhanced_beacon_type: false,
-                mac_interface_index: 0u8,
+    async fn handle_mac_association(&mut self, request: NlmeJoinRequest) -> NlmeJoinConfirm {
+        // Convert NLME join request to MLME associate request
+        // Reference: Zigbee R23, section 3.2.2.13.2.1
+        // IEEE 802.15.4-2020, section 6.2.11.1
+        let mlme_request = MlmeAssociateRequest {
+            logical_channel: 11,                // TODO: Get actual logical channel from NIB
+            channel_page: 0,                    // 2.4 GHz band
+            coord_addr_mode: 0x03,              // Extended address mode
+            coord_pan_id: ShortAddress(0x0000), // TODO: Get actual PAN ID from discovery
+            coord_address: Address::Extended(PanId(0x00), ExtendedAddress(0x00)), /* TODO: Get actual coordinator address */
+            capability_information: request.capability_information,
+            security_enable: request.security_enabled,
+        };
+
+        // Send MLME-ASSOCIATE.request to MAC layer
+        match self.mac.associate(mlme_request).await {
+            Ok(confirm) => {
+                // Process MLME-ASSOCIATE.confirm
+                match confirm.status {
+                    MlmeAssociateStatus::Success => {
+                        // Association successful - update NIB and neighbor table
+                        let network_address = confirm.assoc_short_address.0;
+
+                        // Update NIB with network parameters
+                        self.update_nib_after_join(
+                            network_address,
+                            request.extended_pan_id,
+                            request.capability_information,
+                        )
+                        .await;
+
+                        // Update neighbor table with parent information
+                        self.update_neighbor_table_after_join().await;
+
+                        NlmeJoinConfirm {
+                            status: NlmeJoinStatus::Success,
+                            network_address,
+                            extended_pan_id: request.extended_pan_id,
+                            enhanced_beacon_type: false,
+                            mac_interface_index: 0u8,
+                        }
+                    }
+                    MlmeAssociateStatus::PanAtCapacity => NlmeJoinConfirm {
+                        status: NlmeJoinStatus::NetworkAtCapacity,
+                        network_address: 0u16,
+                        extended_pan_id: 0u64,
+                        enhanced_beacon_type: false,
+                        mac_interface_index: 0u8,
+                    },
+                    MlmeAssociateStatus::PanAccessDenied => NlmeJoinConfirm {
+                        status: NlmeJoinStatus::NotPermitted,
+                        network_address: 0u16,
+                        extended_pan_id: 0u64,
+                        enhanced_beacon_type: false,
+                        mac_interface_index: 0u8,
+                    },
+                }
             }
-        } else {
-            NlmeJoinConfirm {
+            Err(MacError::AssociationFailed) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::NotPermitted,
                 network_address: 0u16,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
-            }
+            },
+            Err(MacError::InvalidParameter) => NlmeJoinConfirm {
+                status: NlmeJoinStatus::InvalidRequest,
+                network_address: 0u16,
+                extended_pan_id: 0u64,
+                enhanced_beacon_type: false,
+                mac_interface_index: 0u8,
+            },
+            Err(_) => NlmeJoinConfirm {
+                status: NlmeJoinStatus::SecurityFailure,
+                network_address: 0u16,
+                extended_pan_id: 0u64,
+                enhanced_beacon_type: false,
+                mac_interface_index: 0u8,
+            },
         }
     }
 
@@ -159,14 +203,14 @@ where
         // 1. Sending rejoin request to known network
         // 2. Using stored network information
         // 3. Skipping full discovery process
-        
+
         // For now, simulate successful rejoin
         let rejoin_successful = true; // Simulated success
-        
+
         if rejoin_successful {
             // TODO: Restore network address from NIB
             let network_address = 0x5678; // Simulated restored address
-            
+
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
                 network_address,
@@ -193,14 +237,14 @@ where
         // 1. Security key exchange
         // 2. Secure authentication
         // 3. Encrypted communication setup
-        
+
         // For now, simulate successful secure rejoin
         let secure_rejoin_successful = true; // Simulated success
-        
+
         if secure_rejoin_successful {
             // TODO: Restore network address from NIB
             let network_address = 0x9ABC; // Simulated restored address
-            
+
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
                 network_address,
@@ -219,33 +263,54 @@ where
         }
     }
 
-    /// Simulate MAC association process for testing
-    /// TODO: Replace with actual MAC layer interaction
-    async fn simulate_mac_association(&self, request: &NlmeJoinRequest) -> bool {
-        // TODO: Implement actual MAC association:
-        // 1. Send MLME-ASSOCIATE.request with:
-        //    - LogicalChannel
-        //    - ChannelPage
-        //    - CoordAddrMode
-        //    - CoordPANId
-        //    - CoordAddress
-        //    - CapabilityInformation (from request.capability_information)
-        //    - SecurityEnable (from request.security_enabled)
-        
-        // 2. Wait for MLME-ASSOCIATE.confirm
-        // 3. Process response:
-        //    - AssocShortAddress (network address)
-        //    - Status
-        
-        // For now, simulate based on request parameters
-        // Reject if security is required but not enabled
-        if request.security_enabled {
-            // Simulate security check
-            true // Security OK
-        } else {
-            // Simulate non-secure association
-            true // Association OK
-        }
+    /// Update NIB after successful join
+    /// Reference: R23, section 3.2.2.13.3
+    async fn update_nib_after_join(
+        &self,
+        network_address: u16,
+        extended_pan_id: u64,
+        _capability_information: u8,
+    ) {
+        // Update network address in NIB
+        self.nib.set_network_address(network_address);
+
+        // Update extended PAN ID
+        self.nib.set_extended_panid(extended_pan_id);
+
+        // Update device type based on capability information
+        // Bit 1: Device Type (0=FFD, 1=RFD)
+        // let capability_info = CapabilityInformation(capability_information);
+        // self.nib.set_capability_information(capability_info);
+
+        // Update sequence number
+        self.nib.set_sequence_number(0);
+
+        // Update other network parameters
+        // TODO: Update logical channel, PAN ID, etc.
+    }
+
+    /// Update neighbor table after successful join
+    /// Reference: R23, section 3.2.2.13.3
+    async fn update_neighbor_table_after_join(&self) {
+        // TODO: Get parent information from MAC layer
+        // For now, create a placeholder parent entry
+        let parent_neighbor = NwkNeighbor {
+            network_address: ShortAddress(NWK_COORDINATOR_ADDRESS),
+            device_type: DeviceType::Coordinator,
+            rx_on_when_idle: true,
+            end_device_configuration: 0,
+            relationship: Relationship::Parent,
+            transmit_failure: 0,
+            lqi: 0,
+            outgoing_cost: 0,
+            age: 0,
+            keepalive_received: false,
+        };
+
+        // Add parent to neighbor table
+        let mut neighbor_table = self.nib.neighbor_table().0;
+        neighbor_table.push(parent_neighbor).unwrap();
+        self.nib.set_neighbor_table(StorageVec(neighbor_table));
     }
 
     /// Handle channel change procedure
@@ -256,17 +321,17 @@ where
         // 1. Changing operational channel to that identified in ScanChannels
         // 2. Updating NIB with new channel information
         // 3. Notifying upper layers of channel change
-        
+
         // For now, simulate successful channel change
         let channel_change_successful = true; // Simulated success
-        
+
         if channel_change_successful {
             // TODO: Update NIB with new channel
             // TODO: Notify upper layers
-            
+
             // Return current network address (device remains joined)
             let network_address = 0xABCD; // Simulated current address
-            
+
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
                 network_address,
@@ -369,10 +434,10 @@ where
     }
 
     // R23: 3.2.2.13 NLME-JOIN.request
-    async fn join(&self, request: NlmeJoinRequest) -> NlmeJoinConfirm {
+    async fn join(&mut self, request: NlmeJoinRequest) -> NlmeJoinConfirm {
         // 3.2.2.13 NLME-JOIN.request
         // Reference: Zigbee Specification R23, section 3.2.2.13
-        
+
         // Dispatch to appropriate handler based on operation type
         match request.rejoin_network {
             RejoinNetwork::InitialJoin => self.handle_mac_association(request).await,
@@ -390,8 +455,7 @@ where
     }
 
     // 3.2.2.15 NLME-JOIN.request for rejoin operation
-    async fn rejoin(&self) -> NlmeJoinConfirm {
-
+    async fn rejoin(&mut self) -> NlmeJoinConfirm {
         // TODO: Read extended_pan_id from NIB
         // This should come from the network information stored when the device
         // was previously joined to the network
@@ -403,10 +467,11 @@ where
         let request = NlmeJoinRequest {
             extended_pan_id,
             rejoin_network: RejoinNetwork::SecureRejoin, // Rejoin with security
-            scan_channels: 0x00000000, // No scanning for rejoin (use all channels)
-            scan_duration: 0x00,    // No scanning for rejoin
+            scan_channels: 0x00000000,                   /* No scanning for rejoin (use all
+                                                          * channels) */
+            scan_duration: 0x00,          // No scanning for rejoin
             capability_information: 0x80, // Typical end device capabilities
-            security_enabled: true, // Security required for rejoin
+            security_enabled: true,       // Security required for rejoin
         };
 
         // Delegate to the main join function

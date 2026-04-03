@@ -21,6 +21,13 @@ pub trait Mlme {
         channels: impl Iterator<Item = u8>,
         duration: u8,
     ) -> Result<ScanResult, MacError>;
+
+    /// MLME-ASSOCIATE.request
+    /// Reference: IEEE 802.15.4-2020, section 6.2.11.1
+    async fn associate(
+        &mut self,
+        request: MlmeAssociateRequest,
+    ) -> Result<MlmeAssociateConfirm, MacError>;
 }
 
 #[repr(u8)]
@@ -42,6 +49,10 @@ pub enum MacError {
     ReadError(byte::Error),
     #[error("radio error")]
     RadioError,
+    #[error("association failed")]
+    AssociationFailed,
+    #[error("invalid parameter")]
+    InvalidParameter,
 }
 
 #[cfg(feature = "alloc")]
@@ -191,4 +202,55 @@ mod mask {
     pub const DEVICE_DEPTH: u16 = 0x7800;
     // end_device_capacity: bit 15 (1 bit)
     pub const END_DEVICE_CAPACITY: u16 = 0x8000;
+}
+
+/// MLME-ASSOCIATE.request parameters
+/// Reference: IEEE 802.15.4-2020, section 6.2.11.1
+#[derive(Debug, Clone)]
+pub struct MlmeAssociateRequest {
+    /// Logical channel (11-26)
+    pub logical_channel: u8,
+    /// Channel page (0 for 2.4 GHz)
+    pub channel_page: u8,
+    /// Coordinator address mode (0x02 = short, 0x03 = extended)
+    pub coord_addr_mode: u8,
+    /// Coordinator PAN identifier
+    pub coord_pan_id: ShortAddress,
+    /// Coordinator address
+    pub coord_address: Address,
+    /// Capability information field
+    /// Bit 0: Alternate PAN Coordinator
+    /// Bit 1: Device Type (0=FFD, 1=RFD)
+    /// Bit 2: Power Source (0=main powered, 1=battery)
+    /// Bit 3: Receiver On When Idle
+    /// Bit 4: Security Capability
+    /// Bit 5-7: Reserved
+    pub capability_information: u8,
+    /// Security enable flag
+    pub security_enable: bool,
+}
+
+/// MLME-ASSOCIATE.confirm parameters
+/// Reference: IEEE 802.15.4-2020, section 6.2.11.2
+#[derive(Debug, Clone)]
+pub struct MlmeAssociateConfirm {
+    /// Association short address assigned by coordinator
+    pub assoc_short_address: ShortAddress,
+    /// Status of the association attempt
+    pub status: MlmeAssociateStatus,
+    /// Security failure flag
+    pub security_failure: bool,
+}
+
+/// MLME-ASSOCIATE.confirm status codes
+/// Reference: IEEE 802.15.4-2020, section 6.2.11.2
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MlmeAssociateStatus {
+    /// 0x00 - Association successful
+    Success = 0x00,
+    /// 0x01 - PAN at capacity
+    PanAtCapacity = 0x01,
+    /// 0x02 - PAN access denied
+    PanAccessDenied = 0x02,
 }
