@@ -18,6 +18,7 @@ use embedded_storage::Storage;
 use management::NlmeEdScanConfirm;
 use management::NlmeEdScanRequest;
 use management::NlmeJoinConfirm;
+use management::NlmeJoinIndication;
 use management::NlmeJoinRequest;
 use management::NlmeJoinStatus;
 use management::NlmeNetworkDiscoveryConfirm;
@@ -27,6 +28,7 @@ use management::NlmePermitJoiningConfirm;
 use management::NlmePermitJoiningRequest;
 use management::NlmeStartRouterConfirm;
 use management::NlmeStartRouterRequest;
+use management::RejoinNetwork;
 #[cfg(feature = "mock")]
 use mockall::automock;
 #[cfg(feature = "mock")]
@@ -245,6 +247,43 @@ where
             true // Association OK
         }
     }
+
+    /// Handle channel change procedure
+    /// Reference: R23, section 3.2.2.13.2.4
+    async fn handle_channel_change(&self, request: NlmeJoinRequest) -> NlmeJoinConfirm {
+        // TODO: Implement channel change procedure
+        // This should involve:
+        // 1. Changing operational channel to that identified in ScanChannels
+        // 2. Updating NIB with new channel information
+        // 3. Notifying upper layers of channel change
+        
+        // For now, simulate successful channel change
+        let channel_change_successful = true; // Simulated success
+        
+        if channel_change_successful {
+            // TODO: Update NIB with new channel
+            // TODO: Notify upper layers
+            
+            // Return current network address (device remains joined)
+            let network_address = 0xABCD; // Simulated current address
+            
+            NlmeJoinConfirm {
+                status: NlmeJoinStatus::Success,
+                network_address,
+                extended_pan_id: request.extended_pan_id,
+                enhanced_beacon_type: false,
+                mac_interface_index: 0u8,
+            }
+        } else {
+            NlmeJoinConfirm {
+                status: NlmeJoinStatus::ChannelMismatch,
+                network_address: 0u16,
+                extended_pan_id: 0u64,
+                enhanced_beacon_type: false,
+                mac_interface_index: 0u8,
+            }
+        }
+    }
 }
 
 impl<S, M> NlmeSap for Nlme<S, M>
@@ -336,10 +375,11 @@ where
         
         // Dispatch to appropriate handler based on operation type
         match request.rejoin_network {
-            0x00 => self.handle_mac_association(request).await,
-            0x01 => self.handle_nwk_rejoin(request).await,
-            0x02 => self.handle_secure_rejoin(request).await,
-            _ => NlmeJoinConfirm {
+            RejoinNetwork::InitialJoin => self.handle_mac_association(request).await,
+            RejoinNetwork::Rejoin => self.handle_nwk_rejoin(request).await,
+            RejoinNetwork::SecureRejoin => self.handle_secure_rejoin(request).await,
+            RejoinNetwork::ChangeChannel => self.handle_channel_change(request).await,
+            RejoinNetwork::Invalid(_) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::InvalidRequest,
                 network_address: 0u16,
                 extended_pan_id: 0u64,
@@ -359,11 +399,10 @@ where
         let extended_pan_id = 0u64; // TODO: Read from NIB
 
         // Create rejoin request with appropriate parameters
-        // RejoinNetwork = 0x02 indicates rejoin with security
         // Reference: R23, Table 3.50
         let request = NlmeJoinRequest {
             extended_pan_id,
-            rejoin_network: 0x02,   // Rejoin with security
+            rejoin_network: RejoinNetwork::SecureRejoin, // Rejoin with security
             scan_channels: 0x00000000, // No scanning for rejoin (use all channels)
             scan_duration: 0x00,    // No scanning for rejoin
             capability_information: 0x80, // Typical end device capabilities

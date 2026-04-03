@@ -1,6 +1,7 @@
-use zigbee_mac::mlme::PanDescriptor;
 use zigbee_mac::BeaconOrder;
 use zigbee_mac::SuperframeOrder;
+use zigbee_mac::mlme::PanDescriptor;
+use zigbee_macros::impl_byte;
 use zigbee_types::IeeeAddress;
 use zigbee_types::ShortAddress;
 
@@ -90,12 +91,9 @@ pub struct NlmeJoinRequest {
     /// Reference: R23, section 3.2.2.13.1.1
     pub extended_pan_id: u64,
     
-    /// Rejoin network flag:
-    /// 0x00 = Initial join (MAC association)
-    /// 0x01 = Rejoin (NWK rejoin procedure)
-    /// 0x02 = Secure rejoin
+    /// Rejoin network operation type
     /// Reference: R23, section 3.2.2.13.1.2 and Table 3.50
-    pub rejoin_network: u8,
+    pub rejoin_network: RejoinNetwork,
     
     /// Scan channels list structure - 32-bit bitmap of channels to scan
     /// Bit 0 = channel 11, Bit 1 = channel 12, ..., Bit 26 = channel 26
@@ -128,7 +126,7 @@ pub struct NlmeJoinIndication {
     pub(crate) network_address: u16,
     pub(crate) extended_address: u64,
     //CapabilityInformation
-    pub(crate) rejoin_network: u8,
+    pub(crate) rejoin_network: RejoinNetwork,
     pub(crate) secure_rejoin: bool,
 }
 /// 3.2.2.15 - NLME-JOIN.confirm
@@ -139,6 +137,26 @@ pub struct NlmeJoinConfirm {
     // Channel List Structure
     pub enhanced_beacon_type: bool,
     pub mac_interface_index: u8,
+}
+
+// Rejoin network operation type
+// Reference: R23, section 3.2.2.13.1.2 and Table 3.50
+impl_byte! {
+    #[tag(u8)]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum RejoinNetwork {
+        /// 0x00 - Initial join using MAC association procedure
+        InitialJoin = 0x00,
+        /// 0x01 - Rejoin using NWK rejoin procedure
+        Rejoin = 0x01,
+        /// 0x02 - Secure rejoin
+        SecureRejoin = 0x02,
+        /// 0x03 - Change operational network channel
+        ChangeChannel = 0x03,
+        /// 0x04-0xFF - Invalid state
+        #[fallback = true]
+        Invalid(u8),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -97,9 +97,11 @@ impl Apsme {
     }
 
     pub(crate) fn join_network(&self) {
+        use crate::nwk::nlme::management::RejoinNetwork;
+        
         let _request = NlmeJoinRequest {
             extended_pan_id: 0x0015_8D00_01AB_CD12,
-            rejoin_network: 0u8,
+            rejoin_network: RejoinNetwork::InitialJoin,
             scan_channels: 0x00000000, // Scan all channels
             scan_duration: 10u8,
             capability_information: 0x80, // Typical end device capabilities
