@@ -5,6 +5,8 @@ use zigbee_macros::impl_byte;
 use zigbee_types::IeeeAddress;
 use zigbee_types::ShortAddress;
 
+use crate::nwk::nib::CapabilityInformation;
+
 /// 3.2.2.4 - NLME-NETWORK-DISCOVERY.confirm
 #[derive(Debug)]
 pub struct NlmeNetworkDiscoveryConfirm {
@@ -115,7 +117,7 @@ pub struct NlmeJoinRequest {
     /// Bit 4: Security Capability
     /// Bit 5-7: Reserved
     /// Reference: R23, section 3.2.2.13.1.5 and Table 3.51
-    pub capability_information: u8,
+    pub capability_information: CapabilityInformation,
     
     /// Security enabled flag
     /// When true, security should be used during join process

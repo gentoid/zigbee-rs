@@ -47,6 +47,7 @@ use zigbee_types::ShortAddress;
 use zigbee_types::StorageVec;
 
 use crate::nwk::nib;
+use crate::nwk::nib::CapabilityInformation;
 use crate::nwk::nib::DeviceType;
 use crate::nwk::nib::NWK_COORDINATOR_ADDRESS;
 use crate::nwk::nib::Nib;
@@ -268,7 +269,7 @@ where
         &self,
         network_address: u16,
         extended_pan_id: u64,
-        _capability_information: u8,
+        capability_information: CapabilityInformation,
     ) {
         // Update network address in NIB
         self.nib.set_network_address(network_address);
@@ -277,9 +278,8 @@ where
         self.nib.set_extended_panid(extended_pan_id);
 
         // Update device type based on capability information
-        // Bit 1: Device Type (0=FFD, 1=RFD)
-        // let capability_info = CapabilityInformation(capability_information);
-        // self.nib.set_capability_information(capability_info);
+        // Reference: R23, Table 3.52 - nwkCapabilityInformation
+        self.nib.set_capability_information(capability_information);
 
         // Update sequence number
         self.nib.set_sequence_number(0);
@@ -469,7 +469,7 @@ where
             scan_channels: 0x00000000,                   /* No scanning for rejoin (use all
                                                           * channels) */
             scan_duration: 0x00,          // No scanning for rejoin
-            capability_information: 0x80, // Typical end device capabilities
+            capability_information: CapabilityInformation::end_device(),
             security_enabled: true,       // Security required for rejoin
         };
 

@@ -30,6 +30,7 @@ use basemgt::ApsmeUnbindRequestStatus;
 
 use super::binding::ApsBindingTable;
 use super::types::Address;
+use crate::nwk::nib::CapabilityInformation;
 use crate::nwk::nlme::Nlme;
 use crate::nwk::nlme::NlmeSap;
 use crate::nwk::nlme::management::NlmeJoinRequest;
@@ -123,7 +124,7 @@ where
             rejoin_network: RejoinNetwork::InitialJoin,
             scan_channels: 0x00000000, // Scan all channels
             scan_duration: 10u8,
-            capability_information: 0x80, // Typical end device capabilities
+            capability_information: CapabilityInformation::end_device(),
             security_enabled: false,
         };
 

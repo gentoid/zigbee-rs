@@ -276,6 +276,10 @@ impl From<CapabilityInformation> for CapabilityInformationInner {
 }
 
 impl CapabilityInformation {
+    pub fn end_device() -> Self {
+        Self::default()
+    }
+
     pub fn alternate_pan_coordinator(&self) -> bool {
         self.alternate_pan_coordinator
     }
