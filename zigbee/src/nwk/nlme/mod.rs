@@ -46,7 +46,6 @@ use zigbee_mac::mlme::ScanType;
 use zigbee_types::ShortAddress;
 use zigbee_types::StorageVec;
 
-use crate::nwk::frame::command::rejoin_request::CapabilityInformation;
 use crate::nwk::nib;
 use crate::nwk::nib::DeviceType;
 use crate::nwk::nib::NWK_COORDINATOR_ADDRESS;

@@ -89,7 +89,7 @@ construct_ib! {
         #[ctx = ()]
         #[ctx_write = ()]
         sym_link: bool = false, // bool
-        capability_information: CapabilityInformation = CapabilityInformation(0x00), // read only
+        capability_information: CapabilityInformation = CapabilityInformation::default(), // read only
         addr_alloc: u8 = 0x0, // 0x00 - 0x02
         #[ctx = ()]
         #[ctx_write = ()]
@@ -145,8 +145,188 @@ construct_ib! {
 }
 
 impl_byte! {
-    #[derive(Debug, Default, PartialEq, Eq)]
-    pub struct CapabilityInformation(u8);
+//     /// Capability Information field for Rejoin Request
+//     /// See Zigbee spec, Section 3.4.3.5.1.
+    struct CapabilityInformationInner(u8);
+}
+
+impl CapabilityInformationInner {
+    /// Device type: 1 = router, 0 = end device
+    pub fn device_type(&self) -> u8 {
+        (self.0 & mask::DEVICE_TYPE) >> offset::DEVICE_TYPE
+    }
+
+    #[must_use]
+    pub fn set_device_type(mut self, value: u8) -> Self {
+        self.0 = (self.0 & !mask::DEVICE_TYPE) | (value << offset::DEVICE_TYPE);
+        self
+    }
+
+    /// Power source: 1 = mains, 0 = other
+    pub fn power_source(&self) -> u8 {
+        (self.0 & mask::POWER_SOURCE) >> offset::POWER_SOURCE
+    }
+
+    #[must_use]
+    pub fn set_power_source(mut self, value: u8) -> Self {
+        self.0 = (self.0 & !mask::POWER_SOURCE) | (value << offset::POWER_SOURCE);
+        self
+    }
+
+    /// Receiver on when idle: 1 = enabled, 0 = may be disabled
+    pub fn receiver_on_when_idle(&self) -> u8 {
+        (self.0 & mask::RECEIVER_ON_WHEN_IDLE) >> offset::RECEIVER_ON_WHEN_IDLE
+    }
+
+    #[must_use]
+    pub fn set_receiver_on_when_idle(mut self, value: u8) -> Self {
+        self.0 = (self.0 & !mask::RECEIVER_ON_WHEN_IDLE) | (value << offset::RECEIVER_ON_WHEN_IDLE);
+        self
+    }
+
+    /// Allocate address: 1 = must be issued a 16-bit address, 0 = self-selected
+    pub fn allocate_address(&self) -> u8 {
+        (self.0 & mask::ALLOCATE_ADDRESS) >> offset::ALLOCATE_ADDRESS
+    }
+
+    #[must_use]
+    pub fn set_allocate_address(mut self, value: u8) -> Self {
+        self.0 = (self.0 & !mask::ALLOCATE_ADDRESS) | (value << offset::ALLOCATE_ADDRESS);
+        self
+    }
+}
+
+mod offset {
+    pub const DEVICE_TYPE: u8 = 1;
+    pub const POWER_SOURCE: u8 = 2;
+    pub const RECEIVER_ON_WHEN_IDLE: u8 = 3;
+    pub const ALLOCATE_ADDRESS: u8 = 7;
+}
+
+mod mask {
+    pub const DEVICE_TYPE: u8 = 0b0000_0010;
+    pub const POWER_SOURCE: u8 = 0b0000_0100;
+    pub const RECEIVER_ON_WHEN_IDLE: u8 = 0b0000_1000;
+    pub const ALLOCATE_ADDRESS: u8 = 0b1000_0000;
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CapabilityInformation {
+    alternate_pan_coordinator: bool, // always 0
+    pub device_type: capability::DeviceType,
+    pub power_source: capability::PowerSource,
+    pub receiver_on_when_idle: bool,
+    security_capability: bool, // SHALL have a value of 0
+    allocate_address: bool,    // always 1
+}
+
+impl<C: Default> TryRead<'_, C> for CapabilityInformation {
+    fn try_read(bytes: &[u8], ctx: C) -> byte::Result<(Self, usize)> {
+        let (cap, offset) = CapabilityInformationInner::try_read(bytes, ctx)?;
+
+        match CapabilityInformation::try_from(cap) {
+            Ok(cap) => Ok((cap, offset)),
+            Err(_) => Err(byte::Error::BadInput { err: "" }),
+        }
+    }
+}
+
+impl<C: Default> TryWrite<C> for CapabilityInformation {
+    fn try_write(self, bytes: &mut [u8], ctx: C) -> byte::Result<usize> {
+        CapabilityInformationInner::from(self).try_write(bytes, ctx)
+    }
+}
+
+impl Default for CapabilityInformation {
+    fn default() -> Self {
+        Self {
+            alternate_pan_coordinator: false,
+            device_type: capability::DeviceType::default(),
+            power_source: capability::PowerSource::default(),
+            receiver_on_when_idle: false,
+            security_capability: false,
+            allocate_address: true,
+        }
+    }
+}
+
+impl TryFrom<CapabilityInformationInner> for CapabilityInformation {
+    type Error = ();
+
+    fn try_from(value: CapabilityInformationInner) -> Result<Self, Self::Error> {
+        Ok(Self {
+            device_type: capability::DeviceType::try_from(value.device_type())?,
+            power_source: capability::PowerSource::try_from(value.power_source())?,
+            receiver_on_when_idle: value.receiver_on_when_idle() > 0,
+            allocate_address: value.allocate_address() > 0,
+            ..Default::default()
+        })
+    }
+}
+
+impl From<CapabilityInformation> for CapabilityInformationInner {
+    fn from(value: CapabilityInformation) -> Self {
+        let inner = CapabilityInformationInner(0);
+        inner
+            .set_device_type(value.device_type as u8)
+            .set_power_source(value.power_source as u8)
+            .set_receiver_on_when_idle(value.receiver_on_when_idle.into())
+            .set_allocate_address(value.allocate_address.into())
+    }
+}
+
+impl CapabilityInformation {
+    pub fn alternate_pan_coordinator(&self) -> bool {
+        self.alternate_pan_coordinator
+    }
+
+    pub fn security_capability(&self) -> bool {
+        self.security_capability
+    }
+
+    pub fn allocate_address(&self) -> bool {
+        self.allocate_address
+    }
+}
+
+pub mod capability {
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    pub enum DeviceType {
+        #[default]
+        EndDevice = 0,
+        Router = 1,
+    }
+
+    impl TryFrom<u8> for DeviceType {
+        type Error = ();
+
+        fn try_from(value: u8) -> Result<Self, Self::Error> {
+            match value {
+                0 => Ok(Self::EndDevice),
+                1 => Ok(Self::Router),
+                _ => Err(()),
+            }
+        }
+    }
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    pub enum PowerSource {
+        MainPowered = 1,
+        #[default]
+        OtherPower = 0,
+    }
+
+    impl TryFrom<u8> for PowerSource {
+        type Error = ();
+
+        fn try_from(value: u8) -> Result<Self, Self::Error> {
+            match value {
+                1 => Ok(Self::MainPowered),
+                0 => Ok(Self::OtherPower),
+                _ => Err(()),
+            }
+        }
+    }
 }
 
 impl_byte! {
@@ -339,7 +519,10 @@ mod tests {
         assert_eq!(nib.max_broadcast_retries(), 0x03);
         assert_eq!(nib.report_constant_cost(), 0x00);
         assert!(!nib.sym_link());
-        assert_eq!(nib.capability_information(), CapabilityInformation(0x00));
+        assert_eq!(
+            nib.capability_information(),
+            CapabilityInformation::default()
+        );
         assert_eq!(nib.addr_alloc(), 0x0);
         assert!(nib.use_tree_routing());
         assert_eq!(nib.manager_addr(), 0x0000);
@@ -380,5 +563,44 @@ mod tests {
         assert_eq!(vec2[0], 1);
         assert_eq!(vec2[1], 2);
         assert_eq!(vec2[2], 3);
+    }
+
+    #[test]
+    fn test_capability_information() {
+        let cap = CapabilityInformation::default();
+        assert_eq!(cap.device_type, capability::DeviceType::EndDevice);
+        assert_eq!(cap.power_source, capability::PowerSource::OtherPower);
+        assert_eq!(cap.receiver_on_when_idle, false);
+        assert_eq!(cap.allocate_address(), true);
+    }
+
+    fn from_inner_to_capability_information() {
+        let cap = CapabilityInformationInner(0)
+            .set_device_type(1)
+            .set_power_source(1)
+            .set_receiver_on_when_idle(1);
+
+        let cap = CapabilityInformation::try_from(cap).unwrap();
+
+        assert_eq!(cap.device_type, capability::DeviceType::Router);
+        assert_eq!(cap.power_source, capability::PowerSource::MainPowered);
+        assert_eq!(cap.receiver_on_when_idle, true);
+        assert_eq!(cap.allocate_address(), true);
+    }
+
+    fn from_capability_information_to_inner() {
+        let cap = CapabilityInformation {
+            device_type: capability::DeviceType::Router,
+            power_source: capability::PowerSource::MainPowered,
+            receiver_on_when_idle: true,
+            ..Default::default()
+        };
+
+        let cap = CapabilityInformationInner::from(cap);
+
+        assert_eq!(cap.device_type(), 1);
+        assert_eq!(cap.power_source(), 1);
+        assert_eq!(cap.receiver_on_when_idle(), 1);
+        assert_eq!(cap.allocate_address(), 1);
     }
 }
