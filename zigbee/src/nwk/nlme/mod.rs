@@ -15,6 +15,7 @@
 #![allow(dead_code)]
 
 use embedded_storage::Storage;
+use ieee802154::mac::AddressMode;
 use ieee802154::mac::ExtendedAddress;
 use ieee802154::mac::PanId;
 use management::NlmeEdScanConfirm;
