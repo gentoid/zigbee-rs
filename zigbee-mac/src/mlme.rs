@@ -1,4 +1,5 @@
 use ieee802154::mac::Address;
+use ieee802154::mac::AddressMode;
 use ieee802154::mac::ExtendedAddress;
 use ieee802154::mac::Frame;
 use ieee802154::mac::FrameContent;
@@ -213,16 +214,60 @@ mod mask {
     pub const END_DEVICE_CAPACITY: u16 = 0x8000;
 }
 
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogicalChannel {
+    _11 = 11,
+    _12 = 12,
+    _13 = 13,
+    _14 = 14,
+    _15 = 15,
+    _16 = 16,
+    _17 = 17,
+    _18 = 18,
+    _19 = 19,
+    _20 = 20,
+    _21 = 21,
+    _22 = 22,
+    _23 = 23,
+    _24 = 24,
+    _25 = 25,
+    _26 = 26,
+}
+
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChannelPage {
+    /// 2.4 GHz (868/915 MHz O-QPSK)
+    _24GHz = 0,
+    /// 868 MHz (BPSK)
+    _868MHzBpsk = 1,
+    /// 915 MHz (BPSK)
+    _915MHzBpsk = 2,
+    /// 868 MHz (ASK)
+    _868MHzAsk = 3,
+    /// 915 MHz (ASK)
+    _915MHzAsk = 4,
+    /// 868 MHz (O-QPSK)
+    _868MHzOqpsk = 5,
+    /// 915 MHz (O-QPSK)
+    _915MHzOqpsk = 6,
+    /// 868 MHz (MSK)
+    _868MHzMsk = 7,
+    /// 915 MHz (MSK)
+    _915MHzMsk = 8,
+}
+
 /// MLME-ASSOCIATE.request parameters
 /// Reference: IEEE 802.15.4-2020, section 6.2.11.1
 #[derive(Debug, Clone)]
 pub struct MlmeAssociateRequest {
     /// Logical channel (11-26)
-    pub logical_channel: u8,
+    pub logical_channel: LogicalChannel,
     /// Channel page (0 for 2.4 GHz)
-    pub channel_page: u8,
+    pub channel_page: ChannelPage,
     /// Coordinator address mode (0x02 = short, 0x03 = extended)
-    pub coord_addr_mode: u8,
+    pub coord_addr_mode: AddressMode,
     /// Coordinator PAN identifier
     pub coord_pan_id: ShortAddress,
     /// Coordinator address

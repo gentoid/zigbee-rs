@@ -37,6 +37,8 @@ use mockall::automock;
 use mockall::mock;
 use thiserror::Error;
 use zigbee_mac::Address;
+use zigbee_mac::mlme::ChannelPage;
+use zigbee_mac::mlme::LogicalChannel;
 use zigbee_mac::mlme::MacError;
 use zigbee_mac::mlme::Mlme;
 use zigbee_mac::mlme::MlmeAssociateConfirm;
@@ -118,9 +120,9 @@ where
         // Reference: Zigbee R23, section 3.2.2.13.2.1
         // IEEE 802.15.4-2020, section 6.2.11.1
         let mlme_request = MlmeAssociateRequest {
-            logical_channel: 11,                // TODO: Get actual logical channel from NIB
-            channel_page: 0,                    // 2.4 GHz band
-            coord_addr_mode: 0x03,              // Extended address mode
+            logical_channel: LogicalChannel::_11, // TODO: Get actual logical channel from NIB
+            channel_page: ChannelPage::_24GHz,
+            coord_addr_mode: AddressMode::Extended,
             coord_pan_id: ShortAddress(0x0000), // TODO: Get actual PAN ID from discovery
             coord_address: Address::Extended(PanId(0x00), ExtendedAddress(0x00)), /* TODO: Get actual coordinator address */
             capability_information: request.capability_information.clone(),
