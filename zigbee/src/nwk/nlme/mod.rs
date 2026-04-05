@@ -45,9 +45,9 @@ use zigbee_mac::mlme::MlmeAssociateStatus;
 use zigbee_mac::mlme::ScanType;
 use zigbee_types::ShortAddress;
 use zigbee_types::StorageVec;
+use zigbee_types::capability_information::CapabilityInformation;
 
 use crate::nwk::nib;
-use crate::nwk::nib::CapabilityInformation;
 use crate::nwk::nib::DeviceType;
 use crate::nwk::nib::NWK_COORDINATOR_ADDRESS;
 use crate::nwk::nib::Nib;
@@ -123,7 +123,7 @@ where
             coord_addr_mode: 0x03,              // Extended address mode
             coord_pan_id: ShortAddress(0x0000), // TODO: Get actual PAN ID from discovery
             coord_address: Address::Extended(PanId(0x00), ExtendedAddress(0x00)), /* TODO: Get actual coordinator address */
-            capability_information: request.capability_information,
+            capability_information: request.capability_information.clone(),
             security_enable: request.security_enabled,
         };
 

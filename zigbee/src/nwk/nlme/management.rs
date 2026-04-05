@@ -4,8 +4,7 @@ use zigbee_mac::mlme::PanDescriptor;
 use zigbee_macros::impl_byte;
 use zigbee_types::IeeeAddress;
 use zigbee_types::ShortAddress;
-
-use crate::nwk::nib::CapabilityInformation;
+use zigbee_types::capability_information::CapabilityInformation;
 
 /// 3.2.2.4 - NLME-NETWORK-DISCOVERY.confirm
 #[derive(Debug)]
@@ -92,23 +91,23 @@ pub struct NlmeJoinRequest {
     /// 64-bit extended PAN identifier of the network to join
     /// Reference: R23, section 3.2.2.13.1.1
     pub extended_pan_id: u64,
-    
+
     /// Rejoin network operation type
     /// Reference: R23, section 3.2.2.13.1.2 and Table 3.50
     pub rejoin_network: RejoinNetwork,
-    
+
     /// Scan channels list structure - 32-bit bitmap of channels to scan
     /// Bit 0 = channel 11, Bit 1 = channel 12, ..., Bit 26 = channel 26
     /// 0x00000000 = scan all channels
     /// Reference: R23, section 3.2.2.13.1.3
     pub scan_channels: u32,
-    
+
     /// Scan duration for each channel (0-14)
     /// 0-5: 16*(2^n) symbols
     /// 6-14: (16*2^6 + (2^(n-6)-1)*16*2^6) symbols
     /// Reference: R23, section 3.2.2.13.1.4
     pub scan_duration: u8,
-    
+
     /// Capability information field
     /// Bit 0: Alternate PAN Coordinator
     /// Bit 1: Device Type (0=FFD, 1=RFD)
@@ -118,7 +117,7 @@ pub struct NlmeJoinRequest {
     /// Bit 5-7: Reserved
     /// Reference: R23, section 3.2.2.13.1.5 and Table 3.51
     pub capability_information: CapabilityInformation,
-    
+
     /// Security enabled flag
     /// When true, security should be used during join process
     pub security_enabled: bool,

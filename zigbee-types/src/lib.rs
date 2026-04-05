@@ -15,6 +15,7 @@ use heapless::Vec;
 use itertools::Itertools;
 use zigbee_macros::impl_byte;
 
+pub mod capability_information;
 pub mod storage;
 
 pub type NwkAddress = u16;

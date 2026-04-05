@@ -27,10 +27,10 @@ use basemgt::ApsmeSetConfirm;
 use basemgt::ApsmeUnbindConfirm;
 use basemgt::ApsmeUnbindRequest;
 use basemgt::ApsmeUnbindRequestStatus;
+use zigbee_types::capability_information::CapabilityInformation;
 
 use super::binding::ApsBindingTable;
 use super::types::Address;
-use crate::nwk::nib::CapabilityInformation;
 use crate::nwk::nlme::Nlme;
 use crate::nwk::nlme::NlmeSap;
 use crate::nwk::nlme::management::NlmeJoinRequest;

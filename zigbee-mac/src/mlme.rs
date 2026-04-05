@@ -5,6 +5,7 @@ use zigbee_macros::impl_byte;
 use zigbee_types::ByteArray;
 use zigbee_types::IeeeAddress;
 use zigbee_types::ShortAddress;
+use zigbee_types::capability_information::CapabilityInformation;
 
 pub const MAX_IEEE802154_CHANNELS: usize = 27;
 
@@ -225,7 +226,7 @@ pub struct MlmeAssociateRequest {
     /// Bit 3: Receiver On When Idle
     /// Bit 4: Security Capability
     /// Bit 5-7: Reserved
-    pub capability_information: u8,
+    pub capability_information: CapabilityInformation,
     /// Security enable flag
     pub security_enable: bool,
 }

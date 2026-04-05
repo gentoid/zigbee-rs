@@ -1,6 +1,5 @@
 use zigbee_macros::impl_byte;
-
-use crate::nwk::nib::CapabilityInformation;
+use zigbee_types::capability_information::CapabilityInformation;
 
 impl_byte! {
     /// Rejoin Request Command Frame
