@@ -1,5 +1,13 @@
 use ieee802154::mac::Address;
+use ieee802154::mac::ExtendedAddress;
+use ieee802154::mac::Frame;
+use ieee802154::mac::FrameContent;
+use ieee802154::mac::FrameType;
+use ieee802154::mac::FrameVersion;
 use ieee802154::mac::beacon::SuperframeSpecification;
+use ieee802154::mac::command;
+use ieee802154::mac::command::Command;
+use ieee802154::mac::frame::Header;
 use thiserror::Error;
 use zigbee_macros::impl_byte;
 use zigbee_types::ByteArray;
@@ -229,6 +237,42 @@ pub struct MlmeAssociateRequest {
     pub capability_information: CapabilityInformation,
     /// Security enable flag
     pub security_enable: bool,
+}
+
+impl From<MlmeAssociateRequest> for Frame<'_> {
+    fn from(request: MlmeAssociateRequest) -> Self {
+        // Create destination address (broadcast for association)
+        let dest_address = Address::Extended(
+            ieee802154::mac::frame::header::PanId(request.coord_pan_id.0),
+            ExtendedAddress::broadcast(),
+        );
+
+        // Create header for association request
+        let header = Header {
+            frame_type: FrameType::MacCommand,
+            frame_pending: false, // No pending frames for association request
+            ack_request: true,    // Always request ACK for association
+            pan_id_compress: false,
+            seq_no_suppress: false,
+            ie_present: false,
+            version: FrameVersion::Ieee802154_2006,
+            seq: 0, // Will be set by driver
+            destination: Some(dest_address),
+            source: None,                    // Will be set by driver
+            auxiliary_security_header: None, // No security for association request
+        };
+
+        let content = FrameContent::Command(Command::AssociationRequest(
+            command::CapabilityInformation::from(request.capability_information),
+        ));
+
+        Frame {
+            header,
+            content,
+            payload: &[],
+            footer: [0, 0],
+        }
+    }
 }
 
 /// MLME-ASSOCIATE.confirm parameters

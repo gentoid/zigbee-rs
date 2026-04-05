@@ -1,5 +1,10 @@
-use byte::{TryRead, TryWrite};
+use byte::TryRead;
+use byte::TryWrite;
+use ieee802154::mac::command;
 use zigbee_macros::impl_byte;
+
+use crate::capability_information::capability::DeviceType;
+use crate::capability_information::capability::PowerSource;
 
 impl_byte! {
     /// Capability Information field for Rejoin Request
@@ -129,6 +134,18 @@ impl From<CapabilityInformation> for CapabilityInformationInner {
             .set_power_source(value.power_source as u8)
             .set_receiver_on_when_idle(value.receiver_on_when_idle.into())
             .set_allocate_address(value.allocate_address.into())
+    }
+}
+
+impl From<CapabilityInformation> for command::CapabilityInformation {
+    fn from(cap: CapabilityInformation) -> Self {
+        command::CapabilityInformation {
+            full_function_device: cap.device_type == DeviceType::Router,
+            mains_power: cap.power_source == PowerSource::MainPowered,
+            idle_receive: cap.receiver_on_when_idle,
+            frame_protection: cap.security_capability,
+            allocate_address: cap.allocate_address,
+        }
     }
 }
 
