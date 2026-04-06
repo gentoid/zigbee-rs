@@ -1,4 +1,5 @@
 use config::Config;
+use zigbee_types::ShortAddress;
 
 pub mod config;
 use crate::apl::descriptors::node_descriptor::LogicalType;
@@ -52,7 +53,7 @@ where
     pub async fn try_to_connect(
         &mut self,
         extended_pan_id: u64,
-    ) -> Result<u16, crate::aps::apsme::basemgt::ApsmeBindRequestStatus> {
+    ) -> Result<ShortAddress, crate::aps::apsme::basemgt::ApsmeBindRequestStatus> {
         match self.apsme.join_network(extended_pan_id).await {
             Ok(network_address) => {
                 // TODO: send Association request to chosen network coordinator or router

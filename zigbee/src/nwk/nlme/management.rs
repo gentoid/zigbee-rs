@@ -1,3 +1,4 @@
+use ieee802154::mac::PanId;
 use zigbee_mac::BeaconOrder;
 use zigbee_mac::SuperframeOrder;
 use zigbee_mac::mlme::PanDescriptor;
@@ -22,7 +23,7 @@ pub struct NetworkDescriptor {
     /// 64-bit PAN identifier
     pub extended_pan_id: IeeeAddress,
     /// 16-bit PAN identifier
-    pub pan_id: ShortAddress,
+    pub pan_id: PanId,
     /// update ID from the NIB
     pub update_id: u8,
     /// current logical channel
@@ -133,7 +134,7 @@ pub struct NlmeJoinIndication {
 /// 3.2.2.15 - NLME-JOIN.confirm
 pub struct NlmeJoinConfirm {
     pub status: NlmeJoinStatus,
-    pub network_address: u16,
+    pub network_address: ShortAddress,
     pub extended_pan_id: u64,
     // Channel List Structure
     pub enhanced_beacon_type: bool,

@@ -27,6 +27,7 @@ use basemgt::ApsmeSetConfirm;
 use basemgt::ApsmeUnbindConfirm;
 use basemgt::ApsmeUnbindRequest;
 use basemgt::ApsmeUnbindRequestStatus;
+use zigbee_types::ShortAddress;
 use zigbee_types::capability_information::CapabilityInformation;
 
 use super::binding::ApsBindingTable;
@@ -115,7 +116,7 @@ where
     pub(crate) async fn join_network(
         &mut self,
         extended_pan_id: u64,
-    ) -> Result<u16, NlmeJoinStatus> {
+    ) -> Result<ShortAddress, NlmeJoinStatus> {
         use crate::nwk::nlme::management::RejoinNetwork;
 
         // Create join request for initial join

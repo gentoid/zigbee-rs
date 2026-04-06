@@ -124,7 +124,7 @@ where
             logical_channel: LogicalChannel::_11, // TODO: Get actual logical channel from NIB
             channel_page: ChannelPage::_24GHz,
             coord_addr_mode: AddressMode::Extended,
-            coord_pan_id: ShortAddress(0x0000), // TODO: Get actual PAN ID from discovery
+            coord_pan_id: PanId(0x0000), // TODO: Get actual PAN ID from discovery
             coord_address: Address::Extended(PanId(0x00), ExtendedAddress(0x00)), /* TODO: Get actual coordinator address */
             capability_information: request.capability_information.clone(),
             security_enable: request.security_enabled,
@@ -137,7 +137,7 @@ where
                 match confirm.status {
                     MlmeAssociateStatus::Success => {
                         // Association successful - update NIB and neighbor table
-                        let network_address = confirm.assoc_short_address.0;
+                        let network_address = confirm.assoc_short_address;
 
                         // Update NIB with network parameters
                         self.update_nib_after_join(
@@ -160,14 +160,14 @@ where
                     }
                     MlmeAssociateStatus::PanAtCapacity => NlmeJoinConfirm {
                         status: NlmeJoinStatus::NetworkAtCapacity,
-                        network_address: 0u16,
+                        network_address: ShortAddress::CoordAddress,
                         extended_pan_id: 0u64,
                         enhanced_beacon_type: false,
                         mac_interface_index: 0u8,
                     },
                     MlmeAssociateStatus::PanAccessDenied => NlmeJoinConfirm {
                         status: NlmeJoinStatus::NotPermitted,
-                        network_address: 0u16,
+                        network_address: ShortAddress::CoordAddress,
                         extended_pan_id: 0u64,
                         enhanced_beacon_type: false,
                         mac_interface_index: 0u8,
@@ -176,21 +176,21 @@ where
             }
             Err(MacError::AssociationFailed) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::NotPermitted,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
             },
             Err(MacError::InvalidParameter) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::InvalidRequest,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
             },
             Err(_) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::SecurityFailure,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
@@ -212,7 +212,7 @@ where
 
         if rejoin_successful {
             // TODO: Restore network address from NIB
-            let network_address = 0x5678; // Simulated restored address
+            let network_address = ShortAddress::from(0x5678); // Simulated restored address
 
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
@@ -224,7 +224,7 @@ where
         } else {
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::SecurityFailure,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
@@ -246,7 +246,7 @@ where
 
         if secure_rejoin_successful {
             // TODO: Restore network address from NIB
-            let network_address = 0x9ABC; // Simulated restored address
+            let network_address = ShortAddress::from(0x9ABC); // Simulated restored address
 
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
@@ -258,7 +258,7 @@ where
         } else {
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::SecurityFailure,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
@@ -270,7 +270,7 @@ where
     /// Reference: R23, section 3.2.2.13.3
     async fn update_nib_after_join(
         &self,
-        network_address: u16,
+        network_address: ShortAddress,
         extended_pan_id: u64,
         capability_information: CapabilityInformation,
     ) {
@@ -297,7 +297,7 @@ where
         // TODO: Get parent information from MAC layer
         // For now, create a placeholder parent entry
         let parent_neighbor = NwkNeighbor {
-            network_address: ShortAddress(NWK_COORDINATOR_ADDRESS),
+            network_address: ShortAddress::CoordAddress,
             device_type: DeviceType::Coordinator,
             rx_on_when_idle: true,
             end_device_configuration: 0,
@@ -332,7 +332,7 @@ where
             // TODO: Notify upper layers
 
             // Return current network address (device remains joined)
-            let network_address = 0xABCD; // Simulated current address
+            let network_address = ShortAddress::from(0xABCD); // Simulated current address
 
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::Success,
@@ -344,7 +344,7 @@ where
         } else {
             NlmeJoinConfirm {
                 status: NlmeJoinStatus::ChannelMismatch,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
@@ -378,7 +378,7 @@ where
             .iter()
             .filter_map(|pd| match pd.coord_address {
                 Address::Short(_, short_address) => Some(NwkNeighbor {
-                    network_address: ShortAddress(short_address.0),
+                    network_address: ShortAddress::from(&short_address),
                     device_type: if short_address.0 == NWK_COORDINATOR_ADDRESS {
                         DeviceType::Coordinator
                     } else {
@@ -448,7 +448,7 @@ where
             RejoinNetwork::ChangeChannel => self.handle_channel_change(request).await,
             RejoinNetwork::Invalid(_) => NlmeJoinConfirm {
                 status: NlmeJoinStatus::InvalidRequest,
-                network_address: 0u16,
+                network_address: ShortAddress::CoordAddress,
                 extended_pan_id: 0u64,
                 enhanced_beacon_type: false,
                 mac_interface_index: 0u8,
@@ -471,9 +471,9 @@ where
             rejoin_network: RejoinNetwork::SecureRejoin, // Rejoin with security
             scan_channels: 0x00000000,                   /* No scanning for rejoin (use all
                                                           * channels) */
-            scan_duration: 0x00,          // No scanning for rejoin
+            scan_duration: 0x00, // No scanning for rejoin
             capability_information: CapabilityInformation::end_device(),
-            security_enabled: true,       // Security required for rejoin
+            security_enabled: true, // Security required for rejoin
         };
 
         // Delegate to the main join function

@@ -6,12 +6,12 @@ use core::ops::Deref;
 use core::ops::DerefMut;
 use core::slice;
 
-use byte::ctx;
 use byte::BytesExt;
 use byte::TryRead;
 use byte::TryWrite;
-use heapless::index_set::FnvIndexSet;
+use byte::ctx;
 use heapless::Vec;
+use heapless::index_set::FnvIndexSet;
 use itertools::Itertools;
 use zigbee_macros::impl_byte;
 
@@ -195,27 +195,55 @@ where
     }
 }
 
-impl_byte! {
-    /// 16-bit network address
-    #[derive(Clone, Copy, Eq, Hash, PartialEq)]
-    pub struct ShortAddress(pub u16);
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ShortAddress {
+    CoordAddress,
+    Device(u16),
+    InvalidAddress,
+    BroadcastAddress,
+    Reserved(u16),
+}
+
+impl<C: Default> TryRead<'_, C> for ShortAddress {
+    fn try_read(bytes: &'_ [u8], _ctx: C) -> byte::Result<(Self, usize)> {
+        let (value, sz) = <u16>::try_read(bytes, byte::LE)?;
+        Ok((Self::from(value), sz))
+    }
+}
+
+impl<C: Default> TryWrite<C> for ShortAddress {
+    fn try_write(self, bytes: &mut [u8], _ctx: C) -> byte::Result<usize> {
+        u16::from(self).try_write(bytes, byte::LE)
+    }
 }
 
 impl From<u16> for ShortAddress {
     fn from(value: u16) -> Self {
-        Self(value)
+        match value {
+            0x0000 => Self::CoordAddress,
+            0x0001..=0xFFF6 => Self::Device(value),
+            0xFFFE => Self::InvalidAddress,
+            0xFFFF => Self::BroadcastAddress,
+            value => Self::Reserved(value),
+        }
     }
 }
 
-impl fmt::Debug for ShortAddress {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "ShortAddress(0x{:04x})", self.0)
+impl From<ShortAddress> for u16 {
+    fn from(value: ShortAddress) -> Self {
+        match value {
+            ShortAddress::CoordAddress => 0x0000,
+            ShortAddress::Device(value) => value,
+            ShortAddress::InvalidAddress => 0xFFFE,
+            ShortAddress::BroadcastAddress => 0xFFFF,
+            ShortAddress::Reserved(value) => value,
+        }
     }
 }
 
-impl Default for ShortAddress {
-    fn default() -> Self {
-        Self(0xffff)
+impl From<&ieee802154::mac::ShortAddress> for ShortAddress {
+    fn from(value: &ieee802154::mac::ShortAddress) -> Self {
+        Self::from(value.0)
     }
 }
 

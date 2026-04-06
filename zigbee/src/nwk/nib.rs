@@ -99,7 +99,7 @@ construct_ib! {
         max_source_route: u8 = 0x0c,
         update_id: u8 = 0x00,
         transaction_persistence_time: u16 = 0x01f4,
-        network_address: u16 = 0xffff, //  <= 0xfff7
+        network_address: ShortAddress = ShortAddress::BroadcastAddress, //  <= 0xfff7
         stack_profile: u8, // <= 0x0f
         broadcast_transaction_table: StorageVec<TransactionRecord, MAX_BROADCAST_TRANSACTION_TABLE>,
         group_idtable: StorageVec<u16, MAX_GROUP_ID_TABLE>,
@@ -345,7 +345,7 @@ mod tests {
         assert_eq!(nib.max_source_route(), 0x0c);
         assert_eq!(nib.update_id(), 0x00);
         assert_eq!(nib.transaction_persistence_time(), 0x01f4);
-        assert_eq!(nib.network_address(), 0xffff);
+        assert_eq!(nib.network_address(), ShortAddress::BroadcastAddress);
         assert_eq!(nib.extended_panid(), 0x0000_0000_0000_0000);
         assert!(nib.use_multicast());
         assert!(!nib.is_concentrator());

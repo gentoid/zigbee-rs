@@ -5,8 +5,10 @@ use ieee802154::mac::Frame;
 use ieee802154::mac::FrameContent;
 use ieee802154::mac::FrameType;
 use ieee802154::mac::FrameVersion;
+use ieee802154::mac::PanId;
 use ieee802154::mac::beacon::SuperframeSpecification;
 use ieee802154::mac::command;
+use ieee802154::mac::command::AssociationStatus;
 use ieee802154::mac::command::Command;
 use ieee802154::mac::frame::Header;
 use thiserror::Error;
@@ -81,7 +83,7 @@ pub struct ScanResult {
 pub struct PanDescriptor {
     pub channel: u8,
     pub coord_addr_mode: u8,
-    pub coord_pan_id: ShortAddress,
+    pub coord_pan_id: PanId,
     pub coord_address: Address,
     pub superframe_spec: SuperframeSpecification,
     //pub gts_permit: bool,
@@ -268,17 +270,11 @@ pub struct MlmeAssociateRequest {
     pub channel_page: ChannelPage,
     /// Coordinator address mode (0x02 = short, 0x03 = extended)
     pub coord_addr_mode: AddressMode,
-    /// Coordinator PAN identifier
-    pub coord_pan_id: ShortAddress,
+    /// Coordinator PAN identifier (16-bit PAN ID, not short address)
+    pub coord_pan_id: PanId,
     /// Coordinator address
     pub coord_address: Address,
     /// Capability information field
-    /// Bit 0: Alternate PAN Coordinator
-    /// Bit 1: Device Type (0=FFD, 1=RFD)
-    /// Bit 2: Power Source (0=main powered, 1=battery)
-    /// Bit 3: Receiver On When Idle
-    /// Bit 4: Security Capability
-    /// Bit 5-7: Reserved
     pub capability_information: CapabilityInformation,
     /// Security enable flag
     pub security_enable: bool,
@@ -287,10 +283,7 @@ pub struct MlmeAssociateRequest {
 impl From<MlmeAssociateRequest> for Frame<'_> {
     fn from(request: MlmeAssociateRequest) -> Self {
         // Create destination address (broadcast for association)
-        let dest_address = Address::Extended(
-            ieee802154::mac::frame::header::PanId(request.coord_pan_id.0),
-            ExtendedAddress::broadcast(),
-        );
+        let dest_address = Address::Extended(request.coord_pan_id, ExtendedAddress::broadcast());
 
         // Create header for association request
         let header = Header {
